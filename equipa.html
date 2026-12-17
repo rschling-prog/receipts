@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1E6B58">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Faturas">
+<link rel="manifest" href="equipa.webmanifest" id="manifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Faturas</title>
+<!-- Staff version of the phone app: scan the QR code, take a photo, it sends. No details to fill in. Portuguese.
+     Receipts arrive at the office PC in exactly the same form as from index.html. -->
+<style>
+:root { --bg:#EDF1EF; --surface:#fff; --ink:#16201D; --muted:#5B6A65; --line:#D3DBD8; --accent:#1E6B58; --accent-ink:#fff; --accent-soft:#DCEBE5;
+  --warn:#8A4B00; --warn-soft:#FBEBD3; --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color-scheme:light; }
+@media (prefers-color-scheme:dark) { :root { --bg:#0E1412; --surface:#18201D; --ink:#E5ECE9; --muted:#92A19B; --line:#2A3531; --accent:#5CC2A5; --accent-ink:#062219;
+  --accent-soft:#1C3A31; --warn:#E8AC5A; --warn-soft:#3A2A12; color-scheme:dark; } }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--ink); font:400 17px/1.45 var(--font); }
+.app { max-width:520px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:16px; }
+header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+h1 { margin:0; font-size:26px; line-height:1.15; }
+h2 { margin:0; font-size:17px; }
+p { margin:0; }
+.muted { color:var(--muted); font-size:15px; }
+.vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+button, .btn { font:700 18px var(--font); border-radius:14px; border:1px solid var(--line); background:var(--surface); color:var(--ink); min-height:56px; padding:10px 18px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:12px; text-align:center; width:100%; }
+.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+.shoot { min-height:190px; border-radius:22px; font-size:25px; flex-direction:column; }
+.shoot svg { width:62px; height:62px; }
+.name { width:auto; min-height:44px; padding:6px 14px; font-size:15px; border-radius:999px; }
+:is(button,input):focus-visible, input[type=file]:focus-visible + label { outline:3px solid var(--accent); outline-offset:2px; }
+.card { background:var(--surface); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+.card img { width:100%; max-height:36vh; object-fit:contain; border-radius:10px; background:var(--bg); }
+.notice { background:var(--warn-soft); color:var(--warn); border-radius:14px; padding:12px 14px; font-weight:600; font-size:16px; }
+.good { background:var(--accent-soft); color:var(--accent); }
+.busy::before { content:""; width:20px; height:20px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--accent); animation:spin .8s linear infinite; flex:none; }
+.busy { display:flex; align-items:center; gap:12px; font-weight:600; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .busy::before { animation-duration:4s; } }
+ul { list-style:none; margin:0; padding:0; background:var(--surface); border-radius:16px; overflow:hidden; }
+li { display:grid; grid-template-columns:48px 1fr auto; gap:12px; align-items:center; padding:10px 14px; border-top:1px solid var(--line); }
+li:first-child { border-top:0; }
+li img { width:48px; height:48px; object-fit:cover; border-radius:8px; background:var(--bg); }
+.pill { font-size:14px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--warn-soft); color:var(--warn); }
+.pill.sent { background:var(--accent-soft); color:var(--accent); }
+input[type=text] { width:100%; min-height:56px; padding:10px 14px; border-radius:14px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:600 20px var(--font); }
+label.field { font-weight:650; }
+.scanner { position:fixed; inset:0; z-index:10; background:#000; display:flex; flex-direction:column; }
+.scanner video { flex:1; min-height:0; width:100%; object-fit:cover; }
+.scan-frame { position:absolute; left:50%; top:36%; width:min(70vw,340px); aspect-ratio:1; transform:translate(-50%,-50%); border:4px solid #5CC2A5; border-radius:20px; pointer-events:none; }
+.scan-bar { padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px)); background:#0E1412; color:#E5ECE9; display:flex; flex-direction:column; gap:12px; }
+.scan-bar p { text-align:center; font-size:19px; font-weight:650; }
+.scan-bar .btn, .scan-bar button { background:#18201D; color:#E5ECE9; border-color:#3A4843; }
+</style>
+</head>
+<body>
+<div class="app" id="setup" hidden>
+  <h1>Faturas</h1>
+  <p class="muted">Aponte para o código QR, tire uma foto, e a fatura é enviada sozinha para o escritório.</p>
+  <form id="setupForm" style="display:flex;flex-direction:column;gap:12px">
+    <label class="field" for="nameInput">O seu nome</label>
+    <input type="text" id="nameInput" maxlength="40" autocomplete="given-name">
+    <button class="primary" type="submit">Começar</button>
+  </form>
+</div>
+
+<div class="app" id="main" hidden>
+  <header><h1>Faturas</h1><button class="name" id="nameBtn" type="button" title="Mudar o nome"></button></header>
+  <div class="notice" id="noLink" hidden>Este telemóvel ainda não está ligado ao escritório. Abra outra vez o link ou o código QR que recebeu.</div>
+  <div class="card" id="installCard" hidden><p id="installText"></p><button id="installBtn" type="button" hidden>Instalar a aplicação</button></div>
+
+  <input class="vh" type="file" id="cam" accept="image/*" capture="environment">
+  <button class="primary shoot" id="shoot" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>
+    Digitalizar fatura
+  </button>
+
+  <div class="card" id="work" hidden>
+    <p class="busy" id="reading" role="status">A guardar a fatura…</p>
+    <div id="ask" style="display:flex;flex-direction:column;gap:14px">
+      <p id="askText" style="font-weight:650;font-size:19px"></p>
+      <div class="notice" id="askWarn" hidden></div>
+      <label for="cam" class="btn primary shoot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        Tirar foto
+      </label>
+      <button type="button" id="askCancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="notice" id="msg" role="status" hidden></div>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <h2 id="listTitle">Enviadas</h2>
+    <p class="muted" id="sendNote"></p>
+    <button type="button" id="sendNow" hidden>Enviar agora</button>
+    <ul id="list"></ul>
+  </section>
+  <p class="muted" id="version"></p>
+</div>
+
+<div class="scanner" id="scanner" hidden>
+  <video id="scanVideo" playsinline muted></video>
+  <div class="scan-frame"></div>
+  <div class="scan-bar">
+    <p id="scanMsg" role="status"></p>
+    <label for="cam" class="btn" id="noQr">Não tem código QR: tirar foto</label>
+    <button type="button" id="scanClose">Cancelar</button>
+  </div>
+</div>
+
+<script src="jsQR.js"></script>
+<script>
+"use strict";
+const VERSION = "1", COMPANY_NIF = "513482849";
+const $ = (s) => document.querySelector(s);
+const SEND_LIMIT = 18 * 1024 * 1024;       // keeps one email under Gmail's 25 MB
+const INVOICE_TYPES = ["FT", "FS", "FR", "NC", "ND"];
+const store = { get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let me = store.get("eq-name"), officeUrl = "", receipts = [], current = null, sending = false, again = false, sendError = "", installEvent = null;
+
+/* ---------- receipts kept on this phone (separate from the full app) ---------- */
+const db = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const rq = indexedDB.open("receiptbox-equipa", 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore("receipts", { keyPath: "id" });
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  }));
+  const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => {
+    const t = d.transaction("receipts", mode); const r = fn(t.objectStore("receipts"));
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  return { put: (v) => tx("readwrite", (s) => s.put(v)), del: (k) => tx("readwrite", (s) => s.delete(k)), all: () => tx("readonly", (s) => s.getAll()) };
+})();
+
+/* ---------- pictures and the AT QR code (same method as the full app) ---------- */
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+const toBlob = (c, q) => new Promise((r) => c.toBlob(r, "image/jpeg", q));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const slug = (s, n = 40) => (String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, n).replace(/-+$/, "")) || "x";
+async function loadImage(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("bad image")); i.src = URL.createObjectURL(file); }); }
+}
+function canvasFrom(src, sx, sy, sw, sh, maxSide) {
+  const s = Math.min(1, maxSide / Math.max(sw, sh)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+function parseAT(t) {
+  if (!/(^|\*)A:\w+\*/.test(t || "") || !/\*G:/.test(t)) return null;
+  const o = {}; for (const part of t.split("*")) { const i = part.indexOf(":"); if (i > 0) o[part.slice(0, i)] = part.slice(i + 1); }
+  const f = o.F || "";
+  return { nif: o.A || "", customerNif: o.B && o.B !== "999999990" ? o.B : "", date: /^\d{8}$/.test(f) ? `${f.slice(0, 4)}-${f.slice(4, 6)}-${f.slice(6, 8)}` : "",
+    invoiceNumber: (o.G || "").trim(), docType: (o.D || "").trim().toUpperCase(), total: o.O || "" };
+}
+const detector = (() => { try { return "BarcodeDetector" in window ? new BarcodeDetector({ formats: ["qr_code"] }) : null; } catch { return null; } })();
+async function findQr(src) {
+  const w = src.width, h = src.height;
+  const tries = [[0, 0, w, h, 1400], [0, h * .45, w, h * .55, 1600], [0, 0, w, h, 2200], [0, 0, w, h * .55, 1600], [0, 0, w, h, 900]];
+  if (detector) for (const s of [src, ...tries.slice(1, 4).map((t) => canvasFrom(src, ...t))]) {
+    try { const hit = (await detector.detect(s)).find((c) => parseAT(c.rawValue)); if (hit) return hit.rawValue; } catch { break; }
+  }
+  for (let i = 0; i < tries.length; i++) {
+    const c = canvasFrom(src, ...tries[i]), d = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+    const q = window.jsQR && jsQR(d.data, c.width, c.height, { inversionAttempts: i === tries.length - 1 ? "attemptBoth" : "dontInvert" });
+    if (q && parseAT(q.data)) return q.data;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  return "";
+}
+/* ---------- live QR scanner, then one photo -> saved on the phone -> sent ---------- */
+let stream = null, loop = 0;
+function say(text, good) { const m = $("#msg"); m.textContent = text; m.className = "notice" + (good ? " good" : ""); m.hidden = !text; }
+function showWork(mode) {   // "" | "saving" | "photo"
+  $("#work").hidden = !mode; $("#shoot").hidden = !!mode; $("#reading").hidden = mode !== "saving"; $("#ask").style.display = mode === "photo" ? "flex" : "none";
+}
+async function openScanner() {
+  say(""); pendingQr("");
+  if (!navigator.mediaDevices?.getUserMedia) return askPhoto("");
+  $("#scanMsg").textContent = "Aponte a câmara para o código QR da fatura"; $("#scanner").hidden = false;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch { closeScanner(); return askPhoto(""); }   // camera not allowed for live view: the normal photo camera still works
+  if ($("#scanner").hidden) return closeScanner();    // cancelled while the camera was starting
+  const v = $("#scanVideo"), c = document.createElement("canvas"); v.srcObject = stream;
+  try { await v.play(); } catch {}
+  const tick = async () => {
+    if (!stream) return;
+    if (v.videoWidth) try {
+      let raws = [];
+      if (detector) raws = (await detector.detect(v)).map((x) => x.rawValue);
+      else {   // phones without a built-in reader: the middle of the picture with jsQR
+        const side = Math.min(v.videoWidth, v.videoHeight) * .8;
+        c.width = c.height = Math.min(900, Math.round(side));
+        const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, c.width, c.height);
+        const d = g.getImageData(0, 0, c.width, c.height), q = jsQR(d.data, c.width, c.height, { inversionAttempts: "attemptBoth" }); if (q) raws = [q.data];
+      }
+      if (!stream) return;
+      const raw = raws.find((x) => parseAT(x));
+      if (raw) { closeScanner(); try { navigator.vibrate && navigator.vibrate(80); } catch {} return onQr(raw); }
+      if (raws.some(Boolean)) $("#scanMsg").textContent = "Esse código não é o da fatura. Procure o que está junto a ATCUD.";
+    } catch {}
+    loop = setTimeout(tick, 200);
+  };
+  tick();
+}
+function closeScanner() { clearTimeout(loop); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $("#scanVideo").srcObject = null; $("#scanner").hidden = true; }
+// the QR code just read is remembered for 10 minutes, in case Android closes the app while its camera is open
+function pendingQr(raw) { store.set("eq-pending", raw ? JSON.stringify({ raw, at: Date.now() }) : ""); }
+function onQr(raw) {
+  if (receipts.some((r) => r.qr === raw)) { say("Esta fatura já foi digitalizada neste telemóvel."); return; }
+  pendingQr(raw); askPhoto(raw);
+}
+function askPhoto(raw) {
+  const at = raw && parseAT(raw);
+  current = { qr: raw };
+  $("#askText").textContent = at ? "Código lido ✓ Agora tire uma foto à fatura inteira." : "Tire uma foto à fatura inteira, bem esticada.";
+  const warn = !at ? "" : !INVOICE_TYPES.includes(at.docType) ? "Atenção: isto não é uma fatura. Peça a fatura na loja."
+    : at.customerNif !== COMPANY_NIF ? `Atenção: esta fatura não tem o NIF da empresa. Peça sempre fatura com o NIF ${COMPANY_NIF}.` : "";
+  $("#askWarn").textContent = warn; $("#askWarn").hidden = !warn; showWork("photo");
+}
+async function onPhoto(file) {
+  if (!file) return;   // camera closed without a photo: nothing changes
+  let qr = current ? current.qr : "", img;
+  say(""); showWork("saving");
+  try { img = await loadImage(file); } catch { askPhoto(qr); say("Não foi possível abrir a foto. Tente outra vez."); return; }
+  if (!qr) qr = await findQr(img).catch(() => "");
+  const at = qr && parseAT(qr);
+  try {
+    await db.put({ id: uid(), blob: await toBlob(canvasFrom(img, 0, 0, img.width, img.height, 2200), .82), qr, addedBy: me, createdAt: new Date().toISOString(), sentAt: null,
+      thumb: canvasFrom(img, 0, 0, img.width, img.height, 160).toDataURL("image/jpeg", .7),
+      ...(at ? { date: at.date, nif: at.nif, invoiceNumber: at.invoiceNumber, total: at.total, customerNif: at.customerNif } : {}) });
+  } catch { askPhoto(qr); say("O telemóvel está sem espaço. Liberte espaço e tire a foto outra vez."); return; }
+  current = null; pendingQr(""); showWork("");
+  if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  say("Fatura guardada. Já pode digitalizar a próxima.", true);
+  await refresh(); autoSend();
+}
+
+/* ---------- sending (same format as the full app, so the office PC imports it by itself) ---------- */
+const fileName = (r) => `${r.date || "nodate"}_x_${slug(r.invoiceNumber, 30)}_${r.id.slice(0, 8)}.jpg`;
+function csv(items) {
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [["ReceiptBoxId", "Date", "Company", "Company NIF", "Invoice number", "Total (EUR)", "Customer NIF", "Added by", "File", "QR"].map(cell).join(";")];
+  for (const r of items) lines.push([r.id, r.date, "", r.nif, r.invoiceNumber, r.total, r.customerNif, r.addedBy, fileName(r), r.qr].map(cell).join(";"));
+  return "\uFEFF" + lines.join("\r\n");
+}
+const base64 = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(b); });
+async function autoSend() {
+  if (!officeUrl) return;
+  if (sending) { again = true; return; }
+  if (!navigator.onLine) { sendError = "Sem internet. As fotos são enviadas sozinhas quando houver rede."; return refresh(); }
+  sending = true; sendError = ""; let sent = 0;
+  try {
+    for (;;) {
+      again = false;
+      const waiting = (await db.all()).filter((r) => !r.sentAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const batch = []; let size = 0;
+      for (const r of waiting) { if (batch.length && (size + r.blob.size > SEND_LIMIT || batch.length >= 25)) break; batch.push(r); size += r.blob.size; }
+      if (!batch.length) { if (again) continue; break; }
+      await refresh();
+      const name = `receipts_${today()}_${slug(me, 20)}`;
+      const files = [{ name: name + ".csv", type: "text/csv", data: await base64(new Blob([csv(batch)])) }];
+      for (const r of batch) files.push({ name: fileName(r), type: "image/jpeg", data: await base64(r.blob) });
+      const res = await fetch(officeUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ from: me, count: batch.length, files, summary: batch.map((r) => `${r.date || "sem data"}  ${r.nif || "?"}  ${r.invoiceNumber || ""}  ${r.total || ""}`).join("\n") }) });
+      const out = await res.json().catch(() => ({}));
+      if (!out.ok) throw new Error(out.error || "not accepted");
+      const at = new Date().toISOString();
+      for (const r of batch) await db.put({ ...r, sentAt: at });
+      sent += batch.length;
+    }
+  } catch (e) {
+    sendError = /bad key/.test(e.message) ? "O link do escritório já não é válido. Peça um novo." : "Ainda não foi possível enviar. A aplicação tenta outra vez sozinha.";
+  } finally { sending = false; await refresh(); }
+  if (sent && !sendError && $("#msg").classList.contains("good")) say(sent === 1 ? "Fatura enviada ✓" : `${sent} faturas enviadas ✓`, true);
+}
+
+/* ---------- screen ---------- */
+async function refresh() {
+  try { receipts = await db.all(); } catch { receipts = []; }
+  receipts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const waiting = receipts.filter((r) => !r.sentAt), shown = receipts.slice(0, 40);
+  $("#nameBtn").textContent = me; $("#noLink").hidden = !!officeUrl; $("#version").textContent = "Versão " + VERSION;
+  $("#listTitle").textContent = waiting.length ? `Por enviar: ${waiting.length}` : "As suas faturas";
+  $("#sendNote").textContent = sending ? "A enviar…" : waiting.length ? (sendError || "São enviadas sozinhas quando houver internet.") : shown.length ? "Está tudo enviado." : "Ainda não há faturas.";
+  $("#sendNow").hidden = sending || !waiting.length || !officeUrl;
+  $("#list").hidden = !shown.length; $("#list").textContent = "";
+  for (const r of shown) {
+    const li = document.createElement("li"), im = document.createElement("img"), t = document.createElement("span"), p = document.createElement("span");
+    im.src = r.thumb; im.alt = ""; const d = new Date(r.createdAt);
+    t.textContent = d.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" }) + " às " + d.toTimeString().slice(0, 5);
+    p.className = "pill" + (r.sentAt ? " sent" : ""); p.textContent = r.sentAt ? "Enviada" : "Por enviar";
+    li.append(im, t, p); $("#list").append(li);
+  }
+}
+async function start() {
+  $("#setup").hidden = true; $("#main").hidden = false; showWork("");
+  try {
+    const cut = new Date(Date.now() - 60 * 864e5).toISOString();
+    for (const r of await db.all()) {
+      if (r.sentAt && r.sentAt < cut) await db.del(r.id);   // already at the office for 60 days: free the space
+    }
+  } catch {}
+  await refresh(); showInstall(); autoSend();
+  try { const p = JSON.parse(store.get("eq-pending") || "null"); if (p && Date.now() - p.at < 6e5 && parseAT(p.raw)) askPhoto(p.raw); } catch {}
+}
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
+function showInstall() {
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) { $("#installCard").hidden = true; return; }
+  $("#installCard").hidden = false; $("#installBtn").hidden = !installEvent;
+  $("#installText").textContent = installEvent ? "Instale a aplicação neste telemóvel para a abrir como as outras."
+    : isIos ? "Para instalar: toque em Partilhar e depois em “Adicionar ao ecrã principal”." : "Para instalar: toque no menu ⋮ e depois em “Instalar aplicação” ou “Adicionar ao ecrã principal”.";
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; if (me) showInstall(); });
+window.addEventListener("appinstalled", () => { installEvent = null; $("#installCard").hidden = true; });
+$("#installBtn").addEventListener("click", async () => { if (!installEvent) return; const e = installEvent; installEvent = null; await e.prompt(); showInstall(); });
+$("#setupForm").addEventListener("submit", (e) => { e.preventDefault(); const n = $("#nameInput").value.trim(); if (!n) { $("#nameInput").focus(); return; } me = n; store.set("eq-name", me); start(); });
+$("#nameBtn").addEventListener("click", () => { if (current) return; $("#nameInput").value = me; $("#main").hidden = true; $("#setup").hidden = false; });
+$("#cam").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; onPhoto(f); });
+$("#shoot").addEventListener("click", openScanner);
+$("#scanClose").addEventListener("click", closeScanner);
+$("#noQr").addEventListener("click", () => { closeScanner(); askPhoto(""); });
+$("#askCancel").addEventListener("click", () => { current = null; pendingQr(""); showWork(""); say(""); });
+$("#sendNow").addEventListener("click", () => autoSend());
+window.addEventListener("online", () => autoSend());
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (stream) closeScanner(); } else if (me) autoSend(); });
+setInterval(() => { if (!document.hidden && me) autoSend(); }, 3 * 60 * 1000);
+
+{
+  const qs = new URLSearchParams(location.search), o = qs.get("office");
+  if (o && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/.test(o)) store.set("eq-office-url", o);
+  // iPhone: the home-screen icon opens this exact address, so the office link has to stay in it
+  if (isIos) $("#manifest").remove(); else if (qs.has("office")) history.replaceState(null, "", location.pathname);
+  officeUrl = store.get("eq-office-url");
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("equipa-sw.js", { scope: "equipa.html", updateViaCache: "none" }).catch(() => {});
+if (me) start(); else $("#setup").hidden = false;
+</script>
+</body>
+</html>
